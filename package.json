@@ -1,6 +1,6 @@
 {
   "name": "hadirchat",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official Node.js SDK for the Hadir Chat API v1 (commerce and messaging): signing, safe retries, webhook verification. TypeScript types included.",
   "license": "MIT",
   "type": "module",

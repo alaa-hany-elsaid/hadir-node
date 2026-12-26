@@ -1,0 +1,19 @@
+# npm trusted publishing (OIDC): no NPM_TOKEN anywhere. The trusted publisher on
+# npmjs.com must name this repo, workflow file release.yml and environment "release".
+name: release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write, id-token: write }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', registry-url: 'https://registry.npmjs.org' }
+      - run: npm install -g npm@latest
+      - run: npm install --no-audit --no-fund && npm test
+      - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm publish --access public --provenance
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }

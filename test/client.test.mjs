@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { Hadir, HadirError, signWebhook, verifyWebhook, constructEvent } from '../dist/index.js';
+
+function fakeFetch(responses) {
+  const calls = [];
+  const fn = async (url, init) => {
+    calls.push({ url, init });
+    const next = responses.shift();
+    if (next instanceof Error) throw next;
+    return new Response(next.body ?? '', { status: next.status, headers: next.headers ?? {} });
+  };
+  return { fn, calls };
+}
+const hmac = (s, m) => 'sha256=' + createHmac('sha256', s).update(m).digest('hex');
+
+test('signs the exact bytes it sends, UTF-8 included', async () => {
+  const f = fakeFetch([{ status: 201, body: '{"order":{"id":"A-1001","status":"confirmed"}}' }]);
+  const hadir = new Hadir('hdr_test_key', 'test-secret', { fetch: f.fn });
+  const answer = await hadir.commerce.putOrder('A-1001', { status: 'confirmed', customer: { name: 'سارة', phone: '+966555000111' } });
+  const { url, init } = f.calls[0];
+  const ts = init.headers['X-Hadir-Timestamp'];
+  assert.equal(new URL(url).pathname, '/api/v1/hadir/commerce/orders/A-1001');
+  assert.equal(init.headers['X-Hadir-Signature'], hmac('test-secret', `${ts}.PUT./api/v1/hadir/commerce/orders/A-1001.${init.body}`));
+  assert.match(init.body, /سارة/);
+  assert.match(init.headers['Idempotency-Key'], /^sdk-node-/);
+  assert.equal(answer.order.status, 'confirmed');
+});
+
+test('query strings are signed; reads carry no idempotency key', async () => {
+  const f = fakeFetch([{ status: 200, body: '{"events":[]}' }]);
+  await new Hadir('k', 'test-secret', { fetch: f.fn }).commerce.commerceEvents({ limit: 10 });
+  const { url, init } = f.calls[0];
+  assert.equal(new URL(url).search, '?limit=10');
+  assert.equal(init.headers['X-Hadir-Signature'], hmac('test-secret', `${init.headers['X-Hadir-Timestamp']}.GET./api/v1/hadir/commerce/events?limit=10.`));
+  assert.equal(init.headers['Idempotency-Key'], undefined);
+});
+
+test('retries keep the same idempotency key and sign again', async () => {
+  let clock = 1700000000;
+  const f = fakeFetch([new TypeError('fetch failed'), { status: 503, body: '{}' }, { status: 429, headers: { 'Retry-After': '1' }, body: '{}' }, { status: 200, body: '{}' }]);
+  await new Hadir('k', 's', { fetch: f.fn, sleep: async () => {}, clock: () => clock++ }).commerce.putOrder('A-1', { status: 'shipped' }, 'order-A-1-v2');
+  assert.equal(f.calls.length, 4);
+  assert.deepEqual([...new Set(f.calls.map((c) => c.init.headers['Idempotency-Key']))], ['order-A-1-v2']);
+  assert.equal(new Set(f.calls.map((c) => c.init.headers['X-Hadir-Signature'])).size, 4);
+});
+
+test('refusals become HadirError without retrying 4xx', async () => {
+  const f = fakeFetch([{ status: 422, body: '{"error":{"code":"outside_window","message":"x","message_en":"The reply window has closed.","details":{"conversation_id":1842}}}' }]);
+  await assert.rejects(new Hadir('k', 's', { fetch: f.fn }).messaging.sendMessage({ conversation_id: 1842, text: 'مرحبا' }), (e) => {
+    assert.ok(e instanceof HadirError);
+    assert.equal(e.code, 'outside_window');
+    assert.equal(e.status, 422);
+    assert.deepEqual(e.details, { conversation_id: 1842 });
+    return true;
+  });
+  assert.equal(f.calls.length, 1);
+});
+
+test('webhook verification', () => {
+  const body = '{"event":"order.cod_confirmed","data":{"note":"تم"}}';
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = signWebhook('cb', ts, body);
+  assert.equal(verifyWebhook(body, ts, sig, 'cb'), true);
+  assert.equal(verifyWebhook(body + ' ', ts, sig, 'cb'), false);
+  const old = String(Number(ts) - 600);
+  assert.equal(verifyWebhook(body, old, signWebhook('cb', old, body), 'cb'), false);
+  assert.equal(constructEvent(body, ts, sig, 'cb').event, 'order.cod_confirmed');
+  assert.throws(() => constructEvent(body, ts, 'sha256=00', 'cb'), HadirError);
+});

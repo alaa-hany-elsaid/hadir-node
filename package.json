@@ -1,0 +1,50 @@
+{
+  "name": "hadirchat",
+  "version": "0.1.0",
+  "description": "Official Node.js SDK for the Hadir Chat API v1 (commerce and messaging): signing, safe retries, webhook verification. TypeScript types included.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "spec",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "hadir",
+    "hadir chat",
+    "whatsapp",
+    "commerce",
+    "api",
+    "sdk"
+  ],
+  "homepage": "https://hadir.chat/en/developers/sdks",
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "build": "npm run generate && tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/node": "^20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alaa-hany-elsaid/hadir-node.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alaa-hany-elsaid/hadir-node/issues"
+  }
+}

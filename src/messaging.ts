@@ -2,7 +2,7 @@
 import type { Hadir } from './client.js';
 import type * as M from './models.js';
 
-/** The messaging part of the Hadir API v1 (16 endpoints). */
+/** The messaging part of the Hadir API v1 (20 endpoints). */
 export class Messaging {
   constructor(private readonly client: Hadir) {}
 
@@ -12,7 +12,7 @@ export class Messaging {
   }
 
   /** Send a message or a WhatsApp template. POST /api/v1/hadir/messaging/messages */
-  sendMessage(body: { conversation_id?: number; inbox_id?: number; to?: string; text?: string; template?: { name: string; language: string; category?: string; processed_params?: Record<string, unknown> } }, idempotencyKey?: string): Promise<{ message?: M.Message }> {
+  sendMessage(body: { conversation_id?: number; inbox_id?: number; to?: string; text?: string; template?: { name: string; language: string; category?: string; processed_params?: Record<string, unknown> }; fallback?: boolean }, idempotencyKey?: string): Promise<{ message?: M.Message }> {
     return this.client.request("POST", `/messaging/messages`, body, {}, idempotencyKey);
   }
 
@@ -84,5 +84,25 @@ export class Messaging {
   /** Remove a subscription. DELETE /api/v1/hadir/messaging/webhooks/{id} */
   unsubscribeWebhook(id: string | number): Promise<Record<string, unknown>> {
     return this.client.request("DELETE", `/messaging/webhooks/${encodeURIComponent(String(id))}`, undefined, {});
+  }
+
+  /** The transfer messages the merchant's phones forwarded, newest first (needs «رسائل التحويلات» in the plan). GET /api/v1/hadir/messaging/transfer_messages */
+  listTransferMessages(query: { state?: M.TransferMessageState; sender_id?: number; device_id?: number; since?: string; before_id?: number; limit?: number } = {}): Promise<{ transfer_messages?: Array<M.TransferMessage>; next_before_id?: number | null }> {
+    return this.client.request("GET", `/messaging/transfer_messages`, undefined, query);
+  }
+
+  /** One transfer message with its text (while kept), each step and the candidate orders. GET /api/v1/hadir/messaging/transfer_messages/{id} */
+  getTransferMessage(id: string | number): Promise<{ transfer_message?: M.TransferMessageDetail }> {
+    return this.client.request("GET", `/messaging/transfer_messages/${encodeURIComponent(String(id))}`, undefined, {});
+  }
+
+  /** The senders of transfer messages and their trust, newest first. GET /api/v1/hadir/messaging/transfer_senders */
+  listTransferSenders(): Promise<{ transfer_senders?: Array<M.TransferSender> }> {
+    return this.client.request("GET", `/messaging/transfer_senders`, undefined, {});
+  }
+
+  /** The phones that forward transfer messages and their trust, newest first. GET /api/v1/hadir/messaging/transfer_devices */
+  listTransferDevices(): Promise<{ transfer_devices?: Array<M.TransferDevice> }> {
+    return this.client.request("GET", `/messaging/transfer_devices`, undefined, {});
   }
 }

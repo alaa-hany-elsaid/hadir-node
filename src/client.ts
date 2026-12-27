@@ -4,7 +4,7 @@ import { signRequest } from './signer.js';
 import { Commerce } from './commerce.js';
 import { Messaging } from './messaging.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const BASE_URL = 'https://app.hadir.chat';
 
 export interface HadirOptions {

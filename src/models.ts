@@ -30,7 +30,7 @@ export type Contact = { id?: number; name?: string | null; phone?: string | null
 
 export type Conversation = { id?: number; inbox_id?: number; channel?: string; status?: "open" | "resolved" | "pending" | "snoozed"; contact_id?: number; assignee_id?: number | null; team_id?: number | null; labels?: Array<string>; created_at?: string; last_activity_at?: string };
 
-export type Message = { id?: number; conversation_id?: number; type?: "outgoing" | "template"; status?: string; created_at?: string };
+export type Message = { id?: number; conversation_id?: number; type?: "outgoing" | "template"; status?: string; created_at?: string; channel_used?: string; fallback_reason?: "template_failed" | "template_refused" | "not_on_whatsapp" | "number_paused" | "template_daily_cap" | null };
 
 export type Deal = { id?: number; title?: string; status?: "open" | "won" | "lost"; pipeline_id?: number; stage_id?: number; value_minor?: number; currency?: string; contact_id?: number; owner_id?: number | null; created_at?: string };
 
@@ -38,7 +38,7 @@ export type Task = { id?: number; title?: string; status?: "open" | "done"; due_
 
 export type Appointment = { id?: number; status?: string; starts_at?: string; ends_at?: string; appointment_type_id?: number; contact_id?: number; agent_id?: number | null };
 
-export type EventName = "conversation.created" | "conversation.resolved" | "contact.created" | "csat.submitted" | "deal.stage_changed" | "order.created" | "order.status_changed";
+export type EventName = "conversation.created" | "conversation.resolved" | "contact.created" | "csat.submitted" | "deal.stage_changed" | "order.created" | "order.status_changed" | "message.delivery_fallback";
 
 export type Webhook = { id?: number; url?: string; name?: string | null; events?: Array<EventName>; disabled?: boolean; secret?: string };
 
@@ -54,8 +54,22 @@ export type EventDealStage = EventEnvelope & { data?: Deal & { from_stage?: { id
 
 export type EventStoreOrder = EventEnvelope & { data?: { store?: { id?: number; platform?: string; name?: string }; order?: { id?: string; number?: string; status?: string; status_label?: string; total?: string | null; currency?: string | null; placed_at?: string | null }; customer?: { name?: string | null; phone?: string | null; email?: string | null } } };
 
+export type EventDeliveryFallback = EventEnvelope & { data?: { message_id?: number; delivered_message_id?: number; conversation_id?: number; channel_used?: string; fallback_reason?: "template_failed" | "template_refused" | "not_on_whatsapp" | "number_paused" | "template_daily_cap"; first_channel?: string } };
+
 export type CallbackOrderStatus = EventEnvelope & { data?: { order_id?: string; number?: string; status?: UnifiedStatus; external_status?: string; previous_status?: string; note?: string } };
 
 export type CallbackNote = EventEnvelope & { data?: { order_id?: string; number?: string; note?: string; visibility?: "private" | "public" } };
 
 export type CallbackRecoverySent = EventEnvelope & { data?: { cart_id?: string; source?: "notification" | "automated_campaign"; channel?: string | null; sent_at?: string } };
+
+export type TransferMessageState = "reading" | "pending_trust" | "untrusted" | "parsed" | "matched" | "confirmed" | "dismissed" | "duplicate" | "not_money" | "ignored" | "unreadable";
+
+export type Trust = "pending" | "trusted" | "untrusted";
+
+export type TransferMessage = { id?: number; received_at?: string; sender?: string; sender_name?: string | null; merchant_phone?: string | null; state?: TransferMessageState; direction?: "in" | "out" | "unknown" | null; sender_id?: number | null; sender_trust?: unknown; sender_kind?: "alphanumeric" | "short_code" | "mobile" | null; device_id?: number | null; device_name?: string | null; device_trust?: unknown; amount?: string | null; currency?: string | null; paid_at?: string | null; reference?: string | null; counterparty?: string | null; via?: string | null; fields_source?: Record<string, unknown>; signals?: Array<string>; candidates_count?: number; payment_receipt_id?: number | null; order_reference?: string | null; conversation_id?: number | null; confirmed_by?: string | null; confirmed_at?: string | null; duplicate_of_id?: number | null; text_kept?: boolean };
+
+export type TransferMessageDetail = TransferMessage & { text?: string | null; steps?: Array<{ at?: string; step?: string; result?: string; detail?: Record<string, unknown> }>; corrections?: Array<Record<string, unknown>>; candidates?: Array<{ key?: string; kind?: "store_order" | "cod"; reference?: string | null; total?: string | null; currency?: string | null; deposit?: boolean; evidence?: Array<"amount" | "time" | "reference" | "name" | "receipt">; placed_at?: string | null }>; conversation_display_id?: number | null };
+
+export type TransferSender = { id?: number; sender?: string; name?: string | null; kind?: "alphanumeric" | "short_code" | "mobile"; trust?: Trust; messages_count?: number; first_seen_at?: string; last_seen_at?: string; trust_changed_at?: string | null; trust_changed_by?: string | null; method?: string | null };
+
+export type TransferDevice = { id?: number; device_key?: string; name?: string | null; trust?: Trust; messages_count?: number; first_seen_at?: string; last_seen_at?: string; trust_changed_at?: string | null; trust_changed_by?: string | null };

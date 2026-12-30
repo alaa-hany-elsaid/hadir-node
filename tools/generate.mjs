@@ -42,6 +42,9 @@ for (const [name, schema] of Object.entries(spec.components.schemas)) {
 writeFileSync(new URL('../src/models.ts', import.meta.url), models);
 
 // Resources
+// Operations that had no body at this SDK's first release and later gained an OPTIONAL one: the body goes last, as an
+// optional argument, so every call written before still works. Never shrink this list.
+const GAINED_OPTIONAL_BODY = new Set(['commercePing']);
 const groups = { commerce: [], messaging: [] };
 for (const [path, item] of Object.entries(spec.paths)) {
   for (const m of ['get', 'post', 'put', 'patch', 'delete']) if (item[m]) (groups[item[m].tags?.[0]] ??= []).push({ method: m.toUpperCase(), path, op: item[m] });
@@ -54,15 +57,17 @@ for (const [tag, ops] of Object.entries(groups)) {
     const params = [...path.matchAll(/\{(\w+)\}/g)].map((x) => x[1]);
     const args = params.map((p) => `${camel(p)}: string | number`);
     const reqSchema = op.requestBody?.content?.['application/json']?.schema;
+    const lateBody = reqSchema && GAINED_OPTIONAL_BODY.has(op.operationId);
     if (reqSchema) {
       const r = refName(reqSchema);
       if (r) used.add(r);
-      args.push(`body: ${tsType(reqSchema)}`);
+      if (!lateBody) args.push(`body: ${tsType(reqSchema)}`);
     }
     const query = (op.parameters ?? []).map(resolve).filter((p) => p.in === 'query');
     if (query.length) args.push(`query: { ${query.map((q) => `${q.name}?: ${tsType(q.schema ?? {})}`).join('; ')} } = {}`);
     const write = ['POST', 'PUT', 'PATCH'].includes(method);
     if (write) args.push('idempotencyKey?: string');
+    if (lateBody) args.push(`body?: ${tsType(reqSchema)}`);
     const ok = Object.entries(op.responses ?? {}).find(([c]) => c.startsWith('2'));
     let ret = 'Record<string, unknown>';
     if (ok) {

@@ -36,7 +36,7 @@ export class Commerce {
     return this.client.request("GET", `/commerce/carts/${encodeURIComponent(String(id))}`, undefined, {});
   }
 
-  /** An abandoned cart, with the customer's consent to a reminder. PUT /api/v1/hadir/commerce/carts/{id} */
+  /** An abandoned cart. PUT /api/v1/hadir/commerce/carts/{id} */
   putCart(id: string | number, body: M.CartInput, idempotencyKey?: string): Promise<{ cart?: M.Cart }> {
     return this.client.request("PUT", `/commerce/carts/${encodeURIComponent(String(id))}`, body, {}, idempotencyKey);
   }

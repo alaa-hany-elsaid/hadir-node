@@ -2,7 +2,7 @@
 
 export type PrivateNote = { id?: number; conversation_id?: number; content?: string; private?: true; created_at?: string };
 
-export type Error = { error: { code: "unauthorized" | "signature_missing" | "signature_invalid" | "timestamp_skew" | "replayed" | "scope" | "feature_not_in_plan" | "store_unavailable" | "not_found" | "invalid_json" | "invalid_request" | "validation_failed" | "idempotency_key_invalid" | "idempotency_mismatch" | "idempotency_in_progress" | "outside_window" | "opted_out" | "number_paused" | "template_daily_cap" | "batch_too_large" | "conflict" | "rate_limited" | "connection_unavailable" | "not_supported" | "write_not_supported" | "idempotency_key_required" | "payment_refused" | "system_unavailable" | "internal"; message: string; message_ar?: string; message_en?: string; details?: Record<string, unknown> } };
+export type Error = { error: { code: "unauthorized" | "signature_missing" | "signature_invalid" | "timestamp_skew" | "replayed" | "scope" | "feature_not_in_plan" | "store_unavailable" | "not_found" | "invalid_json" | "invalid_request" | "validation_failed" | "idempotency_key_invalid" | "idempotency_mismatch" | "idempotency_in_progress" | "outside_window" | "opted_out" | "number_paused" | "template_daily_cap" | "batch_too_large" | "conflict" | "rate_limited" | "connection_unavailable" | "not_supported" | "write_not_supported" | "idempotency_key_required" | "payment_refused" | "system_unavailable" | "invalid_id" | "internal"; message: string; message_ar?: string; message_en?: string; details?: Record<string, unknown> } };
 
 export type KeyFacts = { prefix?: string; scopes?: Array<"commerce" | "messaging" | "accounting"> };
 
@@ -96,5 +96,8 @@ export type AccountingInvoice = { id?: string; number?: string | null; status?: 
 export type AccountingPayment = { id?: string; number?: string | null; reference?: string | null; status?: string | null; invoice_ids?: Array<string>; amount?: AccountingMoney; payment_method?: string | null; paid_at?: string | null };
 
 export type AccountingCreditNote = { id?: string; number?: string | null; invoice_id?: string | null; status?: "posted" | "draft" | "cancelled"; customer_id?: string | null; total?: AccountingMoney; issued_on?: string | null };
+
+/** The invoice once the payment is in. */
+export type AccountingInvoiceAfterPayment = { id?: string; status?: string; amount_due?: AccountingMoney };
 
 export type AccountingPaymentRecorded = { id?: string; number?: string | null; duplicate?: boolean };

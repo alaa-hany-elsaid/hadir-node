@@ -7,7 +7,7 @@ export class Commerce {
   constructor(private readonly client: Hadir) {}
 
   /** Check the key, the store and the clock. POST /api/v1/hadir/commerce/ping */
-  commercePing(body: { plugin?: { name?: string; version?: string; platform_version?: string; site_url?: string } }, idempotencyKey?: string): Promise<{ ok?: boolean; server_time?: string; store?: { id?: number; name?: string; platform?: "custom" | "botble" }; key?: M.KeyFacts }> {
+  commercePing(idempotencyKey?: string, body?: { plugin?: { name?: string; version?: string; platform_version?: string; site_url?: string } }): Promise<{ ok?: boolean; server_time?: string; store?: { id?: number; name?: string; platform?: "custom" | "botble" }; key?: M.KeyFacts }> {
     return this.client.request("POST", `/commerce/ping`, body, {}, idempotencyKey);
   }
 

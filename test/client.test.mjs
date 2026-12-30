@@ -69,3 +69,20 @@ test('webhook verification', () => {
   assert.equal(constructEvent(body, ts, sig, 'cb').event, 'order.cod_confirmed');
   assert.throws(() => constructEvent(body, ts, 'sha256=00', 'cb'), HadirError);
 });
+
+test('accounting: a payment is signed under /accounting and keeps the caller\'s idempotency key', async () => {
+  const f = fakeFetch([{ status: 201, body: '{"payment":{"id":"PBNK1/2026/00004","number":"PBNK1/2026/00004","duplicate":false}}' }]);
+  const hadir = new Hadir('hdr_test_key', 'test-secret', { fetch: f.fn });
+  const answer = await hadir.accounting.recordAccountingPayment(7, 'INV/2026/00013', { amount_minor: 35000, currency: 'SAR', reference: 'FT1' }, 'bank-FT1');
+  const { url, init } = f.calls[0];
+  assert.equal(new URL(url).pathname, '/api/v1/hadir/accounting/connections/7/invoices/INV%2F2026%2F00013/payments');
+  assert.equal(init.headers['Idempotency-Key'], 'bank-FT1');
+  assert.equal(init.headers['X-Hadir-Signature'], hmac('test-secret', `${init.headers['X-Hadir-Timestamp']}.POST./api/v1/hadir/accounting/connections/7/invoices/INV%2F2026%2F00013/payments.${init.body}`));
+  assert.equal(answer.payment.duplicate, false);
+});
+
+test('accounting: a customer search sends exactly the one filter given', async () => {
+  const f = fakeFetch([{ status: 200, body: '{"customers":[]}' }]);
+  await new Hadir('k', 's', { fetch: f.fn }).accounting.findAccountingCustomers(7, { phone: '+966500000009' });
+  assert.equal(new URL(f.calls[0].url).search, '?phone=%2B966500000009');
+});

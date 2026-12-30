@@ -3,6 +3,7 @@ import { HadirError } from './errors.js';
 import { signRequest } from './signer.js';
 import { Commerce } from './commerce.js';
 import { Messaging } from './messaging.js';
+import { Accounting } from './accounting.js';
 
 export const VERSION = '0.1.1';
 export const BASE_URL = 'https://app.hadir.chat';
@@ -26,6 +27,8 @@ type Query = Record<string, string | number | boolean | undefined>;
 export class Hadir {
   readonly commerce: Commerce;
   readonly messaging: Messaging;
+  /** Invoices, balances and payments from the connected accounting systems; writes work for Odoo and ERPNext only. */
+  readonly accounting: Accounting;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
 
@@ -34,6 +37,7 @@ export class Hadir {
     this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.commerce = new Commerce(this);
     this.messaging = new Messaging(this);
+    this.accounting = new Accounting(this);
   }
 
   /** One signed call. `path` is relative to /api/v1/hadir, e.g. "/commerce/orders/A-1001". */

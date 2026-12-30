@@ -42,7 +42,7 @@ export class Accounting {
   }
 
   /** Record a payment against the invoice (Odoo and ERPNext only; write_not_supported for the other three). POST /api/v1/hadir/accounting/connections/{connection_id}/invoices/{id}/payments */
-  recordAccountingPayment(connectionId: string | number, id: string | number, body: { amount_minor: number; currency: string; payment_date?: string; reference?: string }, idempotencyKey?: string): Promise<{ payment?: M.AccountingPaymentRecorded }> {
+  recordAccountingPayment(connectionId: string | number, id: string | number, body: { amount_minor: number; currency: string; payment_date?: string; reference?: string }, idempotencyKey?: string): Promise<{ payment?: M.AccountingPaymentRecorded; invoice?: M.AccountingInvoiceAfterPayment }> {
     return this.client.request("POST", `/accounting/connections/${encodeURIComponent(String(connectionId))}/invoices/${encodeURIComponent(String(id))}/payments`, body, {}, idempotencyKey);
   }
 
@@ -52,7 +52,7 @@ export class Accounting {
   }
 
   /** The connection's events (invoice.*, payment.*), oldest first, in the webhook shape. GET /api/v1/hadir/accounting/connections/{connection_id}/events */
-  listAccountingEvents(connectionId: string | number, query: { after?: number; limit?: number } = {}): Promise<{ events?: Array<Record<string, unknown>>; next_after?: number | null }> {
+  listAccountingEvents(connectionId: string | number, query: { after?: number; limit?: number; latest?: number } = {}): Promise<{ events?: Array<Record<string, unknown>>; next_after?: number | null }> {
     return this.client.request("GET", `/accounting/connections/${encodeURIComponent(String(connectionId))}/events`, undefined, query);
   }
 }

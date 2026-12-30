@@ -2,7 +2,7 @@
 import type { Hadir } from './client.js';
 import type * as M from './models.js';
 
-/** The messaging part of the Hadir API v1 (16 endpoints). */
+/** The messaging part of the Hadir API v1 (23 endpoints). */
 export class Messaging {
   constructor(private readonly client: Hadir) {}
 
@@ -12,11 +12,16 @@ export class Messaging {
   }
 
   /** Send a message or a WhatsApp template. POST /api/v1/hadir/messaging/messages */
-  sendMessage(body: { conversation_id?: number; inbox_id?: number; to?: string; text?: string; template?: { name: string; language: string; category?: string; processed_params?: Record<string, unknown> } }, idempotencyKey?: string): Promise<{ message?: M.Message }> {
+  sendMessage(body: { conversation_id?: number; inbox_id?: number; to?: string; text?: string; template?: { name: string; language: string; category?: string; processed_params?: Record<string, unknown> }; fallback?: boolean }, idempotencyKey?: string): Promise<{ message?: M.Message }> {
     return this.client.request("POST", `/messaging/messages`, body, {}, idempotencyKey);
   }
 
-  /** Create a contact, or update the one with the same phone, email or identifier. POST /api/v1/hadir/messaging/contacts */
+  /** (since 1.3.0) Find contacts by exact phone and/or email. GET /api/v1/hadir/messaging/contacts */
+  findContacts(query: { phone?: string; email?: string } = {}): Promise<{ contacts?: Array<M.Contact> }> {
+    return this.client.request("GET", `/messaging/contacts`, undefined, query);
+  }
+
+  /** Create a contact, or complete the one with the same phone, email or identifier. POST /api/v1/hadir/messaging/contacts */
   upsertContact(body: M.ContactInput, idempotencyKey?: string): Promise<{ contact?: M.Contact }> {
     return this.client.request("POST", `/messaging/contacts`, body, {}, idempotencyKey);
   }
@@ -29,6 +34,11 @@ export class Messaging {
   /** Add or remove labels (labels must exist in the workspace). POST /api/v1/hadir/messaging/conversations/{id}/labels */
   conversationLabels(id: string | number, body: { add?: Array<string>; remove?: Array<string> }, idempotencyKey?: string): Promise<{ conversation?: M.Conversation }> {
     return this.client.request("POST", `/messaging/conversations/${encodeURIComponent(String(id))}/labels`, body, {}, idempotencyKey);
+  }
+
+  /** Add a private note to a conversation (seen by the team only, never sent to the customer; since 1.4.0). POST /api/v1/hadir/messaging/conversations/{id}/notes */
+  addPrivateNote(id: string | number, body: { content: string }, idempotencyKey?: string): Promise<{ note?: M.PrivateNote }> {
+    return this.client.request("POST", `/messaging/conversations/${encodeURIComponent(String(id))}/notes`, body, {}, idempotencyKey);
   }
 
   /** Assign to an agent of the inbox and/or a team (null unassigns). POST /api/v1/hadir/messaging/conversations/{id}/assignment */
@@ -84,5 +94,30 @@ export class Messaging {
   /** Remove a subscription. DELETE /api/v1/hadir/messaging/webhooks/{id} */
   unsubscribeWebhook(id: string | number): Promise<Record<string, unknown>> {
     return this.client.request("DELETE", `/messaging/webhooks/${encodeURIComponent(String(id))}`, undefined, {});
+  }
+
+  /** (since 1.3.0) The latest events of one type, newest first, for polling triggers. GET /api/v1/hadir/messaging/events/recent */
+  recentEvents(query: { event?: M.EventName; limit?: number } = {}): Promise<{ events?: Array<M.EventEnvelope> }> {
+    return this.client.request("GET", `/messaging/events/recent`, undefined, query);
+  }
+
+  /** The transfer messages the merchant's phones forwarded, newest first (needs «رسائل التحويلات» in the plan). GET /api/v1/hadir/messaging/transfer_messages */
+  listTransferMessages(query: { state?: M.TransferMessageState; sender_id?: number; device_id?: number; since?: string; before_id?: number; limit?: number } = {}): Promise<{ transfer_messages?: Array<M.TransferMessage>; next_before_id?: number | null }> {
+    return this.client.request("GET", `/messaging/transfer_messages`, undefined, query);
+  }
+
+  /** One transfer message with its text (while kept), each step and the candidate orders. GET /api/v1/hadir/messaging/transfer_messages/{id} */
+  getTransferMessage(id: string | number): Promise<{ transfer_message?: M.TransferMessageDetail }> {
+    return this.client.request("GET", `/messaging/transfer_messages/${encodeURIComponent(String(id))}`, undefined, {});
+  }
+
+  /** The senders of transfer messages and their trust, newest first. GET /api/v1/hadir/messaging/transfer_senders */
+  listTransferSenders(): Promise<{ transfer_senders?: Array<M.TransferSender> }> {
+    return this.client.request("GET", `/messaging/transfer_senders`, undefined, {});
+  }
+
+  /** The phones that forward transfer messages and their trust, newest first. GET /api/v1/hadir/messaging/transfer_devices */
+  listTransferDevices(): Promise<{ transfer_devices?: Array<M.TransferDevice> }> {
+    return this.client.request("GET", `/messaging/transfer_devices`, undefined, {});
   }
 }

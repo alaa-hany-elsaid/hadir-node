@@ -7,8 +7,8 @@ export class Commerce {
   constructor(private readonly client: Hadir) {}
 
   /** Check the key, the store and the clock. POST /api/v1/hadir/commerce/ping */
-  commercePing(idempotencyKey?: string): Promise<{ ok?: boolean; server_time?: string; store?: { id?: number; name?: string }; key?: M.KeyFacts }> {
-    return this.client.request("POST", `/commerce/ping`, undefined, {}, idempotencyKey);
+  commercePing(body: { plugin?: { name?: string; version?: string; platform_version?: string; site_url?: string } }, idempotencyKey?: string): Promise<{ ok?: boolean; server_time?: string; store?: { id?: number; name?: string; platform?: "custom" | "botble" }; key?: M.KeyFacts }> {
+    return this.client.request("POST", `/commerce/ping`, body, {}, idempotencyKey);
   }
 
   /** The unified statuses and the store's codes mapped to each. GET /api/v1/hadir/commerce/statuses */
@@ -27,7 +27,7 @@ export class Commerce {
   }
 
   /** Change only the status of an order already sent. POST /api/v1/hadir/commerce/orders/{id}/status */
-  setOrderStatus(id: string | number, body: { status: string; note?: string }, idempotencyKey?: string): Promise<{ order?: M.Order; warnings?: Array<{ code?: "status_unmapped"; status?: string }> }> {
+  setOrderStatus(id: string | number, body: { status?: string; shipping_status?: string; note?: string }, idempotencyKey?: string): Promise<{ order?: M.Order; warnings?: Array<{ code?: "status_unmapped"; status?: string }> }> {
     return this.client.request("POST", `/commerce/orders/${encodeURIComponent(String(id))}/status`, body, {}, idempotencyKey);
   }
 

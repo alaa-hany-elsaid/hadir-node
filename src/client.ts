@@ -5,7 +5,7 @@ import { Commerce } from './commerce.js';
 import { Messaging } from './messaging.js';
 import { Accounting } from './accounting.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const BASE_URL = 'https://app.hadir.chat';
 
 export interface HadirOptions {
@@ -20,9 +20,14 @@ export interface HadirOptions {
 type Query = Record<string, string | number | boolean | undefined>;
 
 /**
- * The Hadir API v1 client. Every call is signed; every write carries an
- * Idempotency-Key and is retried on network errors, 409, 429 and 5xx, signed
- * again each time with the SAME key, so a retry never runs twice.
+ * The Hadir API v1 client. With a signing secret every call is signed; with an
+ * automation key («مفتاح الأتمتة», bearer only) pass no secret and nothing is
+ * signed. Every write carries an Idempotency-Key and is retried on network
+ * errors, 409, 429 and 5xx with the SAME key, so a retry never runs twice.
+ *
+ *   new Hadir('hdr_live_…', 'hsk_…')        // a signed key
+ *   new Hadir('hdr_live_…')                 // an automation key
+ *   new Hadir('hdr_live_…', { baseUrl })    // an automation key with options
  */
 export class Hadir {
   readonly commerce: Commerce;
@@ -32,7 +37,16 @@ export class Hadir {
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
 
-  constructor(private readonly key: string, private readonly secret: string, private readonly options: HadirOptions = {}) {
+  private readonly secret: string | undefined;
+  private readonly options: HadirOptions;
+
+  constructor(private readonly key: string, secretOrOptions?: string | null | HadirOptions, options: HadirOptions = {}) {
+    if (typeof secretOrOptions === 'object' && secretOrOptions !== null) {
+      options = secretOrOptions;
+      secretOrOptions = undefined;
+    }
+    this.secret = secretOrOptions ? secretOrOptions : undefined;
+    this.options = options;
     this.fetchImpl = options.fetch ?? fetch;
     this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.commerce = new Commerce(this);
@@ -40,7 +54,7 @@ export class Hadir {
     this.accounting = new Accounting(this);
   }
 
-  /** One signed call. `path` is relative to /api/v1/hadir, e.g. "/commerce/orders/A-1001". */
+  /** One call (signed when the client has a secret). `path` is relative to /api/v1/hadir, e.g. "/commerce/orders/A-1001". */
   async request<T = Record<string, unknown>>(method: string, path: string, body?: unknown, query: Query = {}, idempotencyKey?: string): Promise<T> {
     method = method.toUpperCase();
     const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
@@ -53,9 +67,13 @@ export class Hadir {
     for (let attempt = 1; ; attempt++) {
       const ts = String(this.options.clock ? this.options.clock() : Math.floor(Date.now() / 1000));
       const headers: Record<string, string> = {
-        Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', Accept: 'application/json',
-        'User-Agent': `hadir-node/${VERSION}`, 'X-Hadir-Timestamp': ts, 'X-Hadir-Signature': signRequest(this.secret, ts, method, full, raw),
+        Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': `hadir-node/${VERSION}`,
       };
+      // An automation key is bearer only; every other key signs each attempt.
+      if (this.secret) {
+        headers['X-Hadir-Timestamp'] = ts;
+        headers['X-Hadir-Signature'] = signRequest(this.secret, ts, method, full, raw);
+      }
       if (key) headers['Idempotency-Key'] = key;
 
       let res: Response;

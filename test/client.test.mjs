@@ -86,3 +86,22 @@ test('accounting: a customer search sends exactly the one filter given', async (
   await new Hadir('k', 's', { fetch: f.fn }).accounting.findAccountingCustomers(7, { phone: '+966500000009' });
   assert.equal(new URL(f.calls[0].url).search, '?phone=%2B966500000009');
 });
+
+// 0.2.0: an automation key («مفتاح الأتمتة») is bearer only — no secret, no signature headers.
+test('an automation key sends the bearer alone, with or without options', async () => {
+  for (const make of [(fn) => new Hadir('hdr_test_auto', { fetch: fn }), (fn) => new Hadir('hdr_test_auto', null, { fetch: fn }), (fn) => new Hadir('hdr_test_auto', undefined, { fetch: fn })]) {
+    const f = fakeFetch([{ status: 201, body: JSON.stringify({ message: { id: 1 } }) }]);
+    await make(f.fn).messaging.sendMessage({ conversation_id: 7, text: 'hi' });
+    const h = f.calls[0].init.headers;
+    assert.equal(h.Authorization, 'Bearer hdr_test_auto');
+    assert.equal(h['X-Hadir-Signature'], undefined);
+    assert.equal(h['X-Hadir-Timestamp'], undefined);
+    assert.ok(h['Idempotency-Key']);
+  }
+});
+
+test('a signed key still signs every call', async () => {
+  const f = fakeFetch([{ status: 200, body: JSON.stringify({ ok: true }) }]);
+  await new Hadir('hdr_test_key', 'test-secret', { fetch: f.fn }).messaging.messagingPing();
+  assert.match(f.calls[0].init.headers['X-Hadir-Signature'], /^sha256=[0-9a-f]{64}$/);
+});
